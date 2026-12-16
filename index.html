@@ -93,6 +93,7 @@ h2 .ed a{cursor:pointer}
 .fr:hover{border-color:var(--g);text-decoration:none}
 .fr{display:flex!important;gap:12px;align-items:center}
 .fr .tx{flex:1;min-width:0}
+.fr .av{display:grid;font-size:20px;white-space:normal;overflow:hidden}
 .fr b{display:block;font-size:18px}
 .av{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--soft);display:grid;place-items:center;color:var(--gd);font-weight:900;font-size:20px;border:1px solid var(--line)}
 .ibox .ph{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-top:1px solid var(--line)}
@@ -165,7 +166,7 @@ function render(txt,notes,isQuote){
 function home(){
   const rows=FRIENDS.map((n,i)=>{const d=data[ID(i)]||{};const first=[d.overview,d.traits].join("\n").split("\n").find(x=>x&&x.trim())||"아직 비어 있는 문서";return`<a class="fr" href="#${ID(i)}">${okPhoto(d.photo)?`<img class="av" src="${d.photo}" alt="">`:`<span class="av" aria-hidden="true">${esc(n.slice(-2,-1)||n[0])}</span>`}<span class="tx"><b>${esc(n)}</b><span>${esc(first.replace(/\[\*[^\]]*\]|'''|''|~~|--|__|\[\[|\]\]/g,""))}</span></span></a>`}).join("");
   $("#view").innerHTML=`<div class="intro"><h1>공구위키: 대문</h1><p>우리 ${FRIENDS.length}명의 모든 것이 기록되는 곳. 비밀번호를 아는 친구만 보고 고칠 수 있어요.</p></div>
-  <h2><span class="n">1.</span> 공구방</h2><a class="fr" href="#g" style="border-color:var(--g)"><span class="tx"><b>공구방에서 있었던 일</b><span>${esc(((data.g||{}).overview||(data.g||{}).events||"전설의 사건들을 기록해 주세요").split("\n").find(x=>x.trim())||"")}</span></span></a>
+  <h2><span class="n">1.</span> 공구방</h2><a class="fr" href="#g" style="border-color:var(--g)"><span class="tx"><b>공구방에서 있었던 일</b><span>${esc((([(data.g||{}).overview,(data.g||{}).events].join("\n").split("\n").find(x=>x&&x.trim()))||"전설의 사건들을 기록해 주세요").replace(/\[\*[^\]]*\]|'''|''|~~|--|__|\[\[|\]\]/g,""))}</span></span></a>
   <h2><span class="n">2.</span> 친구들 <span class="ed meta">${FRIENDS.length}명</span></h2><div class="grid">${rows}</div>
   <h2><span class="n">3.</span> 최근 변경</h2>${recentList(6)}`;
 }
