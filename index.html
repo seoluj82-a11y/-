@@ -129,7 +129,7 @@ h2 .ed a{cursor:pointer}
 {
 const FRIENDS=["구본우","권효서","박유준","장은빛","이주원","이주은","이지후","이채윤","이준희","정설우","황수연"];
 const ID=i=>"f"+(i+1);
-const SECS=[["overview","개요"],["traits","특징"],["quotes","어록"]];
+const SECS=[["overview","개요"],["traits","특징"],["controversy","논란"],["quotes","어록"]];
 const PWH="10mmvf875ko";
 const GSECS=[["overview","개요"],["events","사건 사고"]];
 const PAGES=[...FRIENDS.map((n,i)=>({id:ID(i),name:n,secs:SECS})),{id:"g",name:"공구방에서 있었던 일",secs:GSECS}];
@@ -185,7 +185,7 @@ function doc(id){
     const isEd=editing&&editing.id===id&&editing.sec===k;
     const body=isEd?`<div class="ed-area"><textarea id="ta" aria-label="${label} 편집">${esc(d[k]||"")}</textarea>
       <div class="ed-row"><button class="pri" id="save">저장</button><button id="cancel">취소</button></div>
-      <div class="help">문법: <code>'''굵게'''</code> <code>~~취소선~~</code> <code>__밑줄__</code> <code>[* 각주]</code> <code>[[친구이름]]</code> 링크, 줄 앞 <code>* </code> 목록, <code>&gt; </code> 인용${k==="events"?". 사건마다 <code>* </code>로 시작하면 목록이 돼요":""}${k==="quotes"?". 어록은 한 줄에 하나씩 쓰면 각각 인용 상자가 돼요.":""}</div></div>`
+      <div class="help">문법: <code>'''굵게'''</code> <code>~~취소선~~</code> <code>__밑줄__</code> <code>[* 각주]</code> <code>[[친구이름]]</code> 링크, 줄 앞 <code>* </code> 목록, <code>&gt; </code> 인용${k==="controversy"?". 논란마다 <code>* </code>로 시작하면 목록이 되고, <code>[* 해명]</code>으로 본인 해명을 각주로 달 수 있어요":""}${k==="events"?". 사건마다 <code>* </code>로 시작하면 목록이 돼요":""}${k==="quotes"?". 어록은 한 줄에 하나씩 쓰면 각각 인용 상자가 돼요.":""}</div></div>`
       :(d[k]&&d[k].trim()?render(d[k],notes,k==="quotes"):`<p class="empty">이 문단은 아직 비어 있어요.</p>`);
     return`<h2 id="s${j+1}"><span class="n">${j+1}.</span> ${label}<span class="ed">[<a data-ed="${k}" tabindex="0" role="button">편집</a>]</span></h2><div class="body">${body}</div>`;
   }).join("");
