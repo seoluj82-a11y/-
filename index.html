@@ -374,6 +374,7 @@ function listen(){
 try{
   firebase.initializeApp(FB);
   fdb=firebase.firestore();auth=firebase.auth();db=true;
+  auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
   auth.onAuthStateChanged(u=>{
     signed=!!u;authReady=true;
     if(u)listen();else{if(unsub){unsub();unsub=null}data={};route()}
