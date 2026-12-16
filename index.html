@@ -68,7 +68,9 @@ h2 .ed a{cursor:pointer}
 .body sup a{font-size:12px}
 .empty{color:var(--mute);font-style:italic}
 .fn{border-top:1px solid var(--line);margin-top:28px;padding-top:10px;font-size:14px}
-.fn div{margin:2px 0}
+.fn div{margin:2px 0;border-radius:4px;padding:0 4px}
+.flash{animation:fl 1.6s ease-out}
+@keyframes fl{0%,40%{background:color-mix(in srgb,var(--g) 30%,transparent)}100%{background:transparent}}
 .ed-area textarea{width:100%;min-height:200px;padding:12px;font-size:16px;line-height:1.6;border:1px solid var(--line);border-radius:6px;background:var(--bg);resize:vertical}
 .ed-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
 .pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}
@@ -147,7 +149,7 @@ function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clea
 
 function inline(s,notes){
   s=esc(s);
-  s=s.replace(/\[\*\s?([^\]]+)\]/g,(m,n)=>{notes.push(n);const k=notes.length;return`<sup><a href="#fn${k}" id="r${k}">[${k}]</a></sup>`});
+  s=s.replace(/\[\*\s?([^\]]+)\]/g,(m,n)=>{notes.push(n);const k=notes.length;return`<sup><a href="javascript:void 0" data-go="fn${k}" id="r${k}" title="${n}">[${k}]</a></sup>`});
   s=s.replace(/\[\[([^\]]+)\]\]/g,(m,n)=>{const i=FRIENDS.indexOf(n.trim());return i<0?`<span style="color:var(--red)">${n}</span>`:`<a href="#${ID(i)}">${n}</a>`});
   return s.replace(/&#39;&#39;&#39;(.+?)&#39;&#39;&#39;/g,"<b>$1</b>").replace(/&#39;&#39;(.+?)&#39;&#39;/g,"<i>$1</i>").replace(/~~(.+?)~~/g,"<del>$1</del>").replace(/--(.+?)--/g,"<del>$1</del>").replace(/__(.+?)__/g,"<u>$1</u>");
 }
@@ -363,7 +365,7 @@ document.addEventListener("click",async e=>{
   const hh=location.hash.slice(1),id=hh.startsWith("hist-")?hh.slice(5):hh;
   if(t.dataset.ph){const act=t.dataset.ph;askPw(()=>{phId=id;if(act==="up")fileIn.click();else savePhoto(id,null)});return}
   if(t.dataset.ed){const sec=t.dataset.ed;askPw(()=>{editing={id,sec};doc(id)});return}
-  if(t.dataset.go){e.preventDefault();document.getElementById(t.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
+  if(t.dataset.go){e.preventDefault();const g=document.getElementById(t.dataset.go);if(g){g.scrollIntoView({behavior:"smooth",block:"center"});g.classList.remove("flash");void g.offsetWidth;g.classList.add("flash")}return}
   if(t.dataset.rv){const fid=id,x=(data[fid]?.hist||[])[+t.dataset.rv];if(!x)return;
     askPw(async()=>{if(await write(fid,{[x.sec]:x.before},x.sec)){toast("되돌렸어요");nav(fid)}});return}
   switch(t.id){
