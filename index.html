@@ -131,7 +131,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hash=(s,seed=7)=>{let a=0xdeadbeef^seed,b=0x41c6ce57^seed;for(const c of s){const k=c.codePointAt(0);a=Math.imul(a^k,2654435761);b=Math.imul(b^k,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let authReady=false,data={},db=null,fdb=null,auth=null,loaded=false,unlocked=false,editing=null,pending=null;
+let signed=false,authReady=false,data={},db=null,fdb=null,auth=null,loaded=false,unlocked=ls.get("wk_edit")==="10mmvf875ko",editing=null,pending=null;
 const FB={apiKey:"AIzaSyBwwbzrD1v7C-qPd5JLE-Mk0F8OurWfuxQ",authDomain:"gonggu-wiki.firebaseapp.com",projectId:"gonggu-wiki",appId:"1:620951847368:web:e73b4c645c9f0f1482c0fd"};
 const EMAIL="wiki@gonggu.com";
 
@@ -226,7 +226,7 @@ function recent(){
 
 function route(){
   if(!authReady){$("#view").innerHTML='<h1>공구위키</h1><p class="meta">불러오는 중…</p>';return}
-  if(!unlocked){lock();return}
+  if(!signed){lock();return}
   const h=location.hash.slice(1);
   if(page(h))doc(h);
   else if(h.startsWith("hist-")&&page(h.slice(5)))hist(h.slice(5));
@@ -240,26 +240,60 @@ function askPw(then){
   pending=then;$("#pw").value="";$("#pwErr").textContent="";
   $("#dlg").classList.add("on");setTimeout(()=>$("#pw").focus(),30);
 }
-async function login(pw,err){
-  if(hash(pw)!==PWH){err.textContent="비밀번호가 틀렸어요.";return false}
+const QS=[
+  {id:"q1",q:"우리가 피크닉을 자주 갔던 곳은?",h:"1hpg6kdytdy"},
+  {id:"q2",q:"2026년 기준, 학생회에 들어가 있던 공구방 인원은?",h:"fpxlyp5omh"},
+  {id:"q3",q:"공구방의 총 인원은?",h:"250aawxjko9"},
+  {id:"q4",q:"인천 사는 친구의 강아지 이름은?",h:"2emi9wa089k"}];
+const norm=s=>String(s).normalize("NFC").toLowerCase().replace(/\s+/g,"").replace(/명$/,"");
+const LOCKMS=3*60*1000,TRIES=3;
+const st={get(){try{return JSON.parse(localStorage.getItem("wk_gate")||"{}")}catch(e){return{}}},set(v){try{localStorage.setItem("wk_gate",JSON.stringify(v))}catch(e){}}};
+let curQ=null,lockTick=null;
+function pickQ(not){const c=QS.filter(x=>x!==not);return c[Math.floor(Math.random()*c.length)]}
+async function signQ(q,ans,err,allowCreate){
+  const em=q.id+"@gonggu.com",pw="gonggu-"+q.id+"-"+norm(ans);
   err.textContent="확인 중…";
-  try{await auth.signInWithEmailAndPassword(EMAIL,"gonggu"+pw)}
-  catch(e){err.textContent="로그인에 실패했어요. 잠시 후 다시 해 보세요.";return false}
-  err.textContent="";return true;
+  try{await auth.signInWithEmailAndPassword(em,pw);return true}
+  catch(e){
+    if(allowCreate){try{await auth.createUserWithEmailAndPassword(em,pw);return true}catch(e2){}}
+    err.textContent="입장에 실패했어요. 잠시 후 다시 해 보세요.";return false}
 }
 function lock(){
-  $("#view").innerHTML=`<div style="max-width:360px;margin:30px auto;text-align:center">
-    <h1>공구위키</h1><p class="meta" style="justify-content:center">우리끼리만 보는 위키예요. 비밀번호를 입력해 주세요.</p>
-    <form id="lockf" style="margin-top:18px"><input id="lpw" type="password" inputmode="numeric" autocomplete="current-password" aria-label="비밀번호" placeholder="비밀번호"
-      style="width:100%;height:48px;border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:18px;text-align:center;background:var(--bg)">
-    <div class="err" id="lerr"></div><button class="pri" style="width:100%;margin-top:4px">입장하기</button></form></div>`;
-  $("#lockf").addEventListener("submit",async e=>{e.preventDefault();await login($("#lpw").value,$("#lerr"))});
-  setTimeout(()=>$("#lpw")?.focus(),30);
+  clearInterval(lockTick);
+  const g=st.get(),now=Date.now();
+  if(g.until&&g.until>now){
+    $("#view").innerHTML=`<div style="max-width:380px;margin:30px auto;text-align:center"><h1>공구위키</h1>
+      <p style="font-size:18px;margin:18px 0 4px">3번 틀려서 잠깐 잠겼어요.</p><p class="meta" style="justify-content:center"><span id="cd"></span> 뒤에 다시 도전할 수 있어요.</p></div>`;
+    const tick=()=>{const r=Math.max(0,(st.get().until||0)-Date.now());if(!r){clearInterval(lockTick);st.set({});lock();return}
+      const m=Math.floor(r/60000),sec=Math.floor(r/1000)%60;const el=$("#cd");if(el)el.textContent=`${m}분 ${String(sec).padStart(2,"0")}초`};
+    tick();lockTick=setInterval(tick,1000);return;
+  }
+  if(!curQ)curQ=pickQ();
+  const left=TRIES-(g.wrong||0);
+  $("#view").innerHTML=`<div style="max-width:420px;margin:24px auto;text-align:center">
+    <h1>공구위키</h1><p class="meta" style="justify-content:center">공구방 사람만 들어올 수 있어요. 질문에 답해 주세요.</p>
+    <form id="lockf" style="margin-top:20px;text-align:left">
+      <label for="lans" style="display:block;font-weight:700;font-size:19px;line-height:1.4;margin-bottom:10px">Q. ${esc(curQ.q)}</label>
+      <input id="lans" autocomplete="off" aria-label="답" placeholder="답 입력"
+        style="width:100%;height:48px;border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:18px;background:var(--bg)">
+      <div class="err" id="lerr"></div>
+      <button class="pri" style="width:100%;margin-top:4px">입장하기</button>
+      <p class="meta" style="justify-content:center;margin-top:10px">남은 기회 ${left}번</p></form></div>`;
+  $("#lockf").addEventListener("submit",async e=>{
+    e.preventDefault();const v=$("#lans").value,err=$("#lerr");if(!v.trim())return;
+    if(hash(curQ.id+":"+norm(v))!==curQ.h){
+      const g2=st.get();g2.wrong=(g2.wrong||0)+1;
+      if(g2.wrong>=TRIES){st.set({until:Date.now()+LOCKMS});curQ=null;lock();return}
+      st.set(g2);curQ=pickQ(curQ);lock();$("#lerr").textContent="틀렸어요. 다른 질문으로 다시 도전해 보세요.";return}
+    if(await signQ(curQ,v,err,location.hash==="#setup")){st.set({});curQ=null}
+  });
+  setTimeout(()=>$("#lans")?.focus(),30);
 }
 $("#pwf").addEventListener("submit",async e=>{
   e.preventDefault();
-  if(!await login($("#pw").value,$("#pwErr")))return;
-  unlocked=true;
+  if(hash($("#pw").value)!==PWH){$("#pwErr").textContent="비밀번호가 틀렸어요.";return}
+  $("#pwErr").textContent="";
+  unlocked=true;ls.set("wk_edit",PWH);
   $("#dlg").classList.remove("on");const p=pending;pending=null;p&&p();
 });
 $("#pwCancel").addEventListener("click",()=>{$("#dlg").classList.remove("on");pending=null});
@@ -320,7 +354,7 @@ try{
   firebase.initializeApp(FB);
   fdb=firebase.firestore();auth=firebase.auth();db=true;
   auth.onAuthStateChanged(u=>{
-    unlocked=!!u;authReady=true;
+    signed=!!u;authReady=true;
     if(u)listen();else{if(unsub){unsub();unsub=null}data={};route()}
   });
 }catch(e){toast("연결 오류")}
