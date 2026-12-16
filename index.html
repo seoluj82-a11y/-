@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공구위키</title>
+<meta name="claude:search" content="A wiki-style site with one document per friend in a group of eleven, plus a document for things that happened in the group chat. Each document has overview, traits and quotes sections that people edit after entering a shared password, with footnotes, strikethrough and edit history. Looks like a Korean community wiki with a green header bar, table of contents and section edit links.">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16191b);--soft:light-dark(#f4f6f5,#1f2427);--line:light-dark(#dde2e0,#343b3e);--ink:light-dark(#1b1f1e,#e6ebe9);--mute:light-dark(#6a7471,#9aa6a2);--g:#00a495;--gd:light-dark(#00867a,#2cc9b9);--link:light-dark(#0275d8,#5cb2ff);--red:light-dark(#d62d2d,#ff6b6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.7 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);padding:0 14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--g);color:#fff}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:60px;flex-wrap:wrap;padding-block:8px}
+.logo{color:#fff;font-weight:900;font-size:22px;letter-spacing:-.5px;display:flex;align-items:center;gap:8px}
+.logo svg{flex:none}
+.logo:hover{text-decoration:none}
+.nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.nav button{background:transparent;border:0;color:#fff;font-weight:500}
+.nav button:hover{background:rgba(255,255,255,.15)}
+.sbox{flex:1 1 220px;display:flex;max-width:360px;position:relative}
+.sbox input{width:100%;height:40px;border:0;border-radius:6px;padding:0 12px;font-size:16px;background:#fff;color:#1b1f1e}
+.sug{position:absolute;top:44px;left:0;right:0;background:var(--bg);border:1px solid var(--line);border-radius:6px;z-index:5;display:none;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.sug a{display:block;padding:10px 12px;color:var(--ink)}
+.sug a:hover,.sug a.on{background:var(--soft);text-decoration:none}
+</style>
+<header><div class="wrap">
+<a class="logo" href="#home"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#fff"/><path d="M15 6c-4 4-6 7-6 10a6 6 0 0 0 12 0c0-3-2-6-6-10z" fill="#00a495"/><rect x="14" y="17" width="2" height="8" rx="1" fill="#00a495"/></svg>공구위키</a>
+<div class="sbox"><input id="q" type="search" placeholder="친구 이름 검색" autocomplete="off" aria-label="문서 검색"><div class="sug" id="sug"></div></div>
+<nav class="nav"><button id="bRecent">최근 변경</button><button id="bRand">랜덤</button></nav>
+</div></header>
+
+<style>
+main{padding:20px 0 60px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:22px 24px}
+@media(max-width:600px){.card{padding:18px 16px;border-radius:0;border-inline:0}main .wrap{padding:0}}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:0 0 6px;font-weight:900;letter-spacing:-.5px}
+.meta{color:var(--mute);font-size:13px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px}
+.tools button{min-height:36px;font-size:14px}
+.cat{border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:14px;margin:12px 0 18px;background:var(--soft)}
+.toc{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:10px 18px;margin:4px 0 16px;background:var(--soft)}
+.toc b{display:block;margin-bottom:4px}
+.toc a{display:block;padding:3px 0}
+h2{font-size:24px;line-height:1.3;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}
+h2 .n{color:var(--gd)}
+h2 .ed{margin-left:auto;font-size:13px;font-weight:400}
+h2 .ed a{cursor:pointer}
+.body p{margin:0 0 8px}
+.body ul{margin:0 0 8px;padding-left:22px}
+.body blockquote{margin:0 0 10px;border-left:4px solid var(--g);background:var(--soft);padding:10px 14px;border-radius:0 4px 4px 0}
+.body del{color:var(--mute)}
+.body sup a{font-size:12px}
+.empty{color:var(--mute);font-style:italic}
+.fn{border-top:1px solid var(--line);margin-top:28px;padding-top:10px;font-size:14px}
+.fn div{margin:2px 0}
+.ed-area textarea{width:100%;min-height:200px;padding:12px;font-size:16px;line-height:1.6;border:1px solid var(--line);border-radius:6px;background:var(--bg);resize:vertical}
+.ed-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}
+.help{font-size:13px;color:var(--mute);margin-top:8px;line-height:1.6}
+.help code{background:var(--soft);padding:1px 5px;border-radius:3px}
+.ibox{float:right;width:300px;margin:0 0 16px 20px;border:2px solid var(--g);border-radius:6px;overflow:hidden;font-size:14px;background:var(--bg)}
+.ibox.wide{float:none;width:100%;margin:0 0 16px}
+.ibox .hd{background:var(--g);color:#fff;font-weight:700;text-align:center;padding:9px 10px;position:relative;font-size:16px}
+.ibox .hd a{color:#fff;font-weight:400;font-size:12px;position:absolute;right:10px;top:11px;cursor:pointer}
+.ibox table{width:100%;border-collapse:collapse}
+.ibox th{background:var(--soft);width:38%;text-align:center;font-weight:500;padding:7px 6px;border-top:1px solid var(--line)}
+.ibox td{padding:7px 10px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.ibox .ed-area{padding:10px}
+.ibox .none{padding:14px;text-align:center;color:var(--mute)}
+@media(max-width:760px){.ibox{float:none;width:100%;margin:0 0 16px}}
+</style>
+<main><div class="wrap"><div class="card" id="view"><h1>공구위키</h1><p class="meta">불러오는 중…</p></div></div></main>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;margin-top:14px}
+.fr{display:block;border:1px solid var(--line);border-radius:8px;padding:14px;color:var(--ink);background:var(--bg)}
+.fr:hover{border-color:var(--g);text-decoration:none}
+.fr b{display:block;font-size:18px}
+.fr span{display:block;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.intro{background:var(--g);color:#fff;border-radius:8px;padding:20px 22px;margin:10px 0 4px}
+.intro h1{color:#fff}
+.intro p{margin:0;opacity:.95}
+.rc{list-style:none;padding:0;margin:8px 0}
+.rc li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.rc time{color:var(--mute);font-size:13px;margin-left:auto}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.dlg.on{display:flex}
+.dlg form{background:var(--bg);border-radius:10px;padding:22px;width:100%;max-width:380px}
+.dlg h3{margin:0 0 6px;font-size:20px}
+.dlg label{display:block;font-size:14px;margin-top:12px}
+.dlg input{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:16px;background:var(--bg);margin-top:4px}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b1f1e;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
+.toast.on{opacity:1}
+</style>
+<div class="dlg" id="dlg"><form id="pwf">
+<h3>편집하려면 비밀번호</h3>
+<p class="meta" style="margin:0">비밀번호를 아는 친구만 편집할 수 있어요.</p>
+<label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password">
+<div class="err" id="pwErr"></div>
+<div class="ed-row"><button type="submit" class="pri">확인</button><button type="button" id="pwCancel">취소</button></div>
+</form></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const FRIENDS=["구본우","권효서","박유준","장은빛","이주원","이주은","이지후","이채윤","이준희","정설우","황수연"];
+const ID=i=>"f"+(i+1);
+const SECS=[["overview","개요"],["traits","특징"],["quotes","어록"]];
+const PWH="10mmvf875ko";
+const GSECS=[["overview","개요"],["events","사건 사고"]];
+const PAGES=[...FRIENDS.map((n,i)=>({id:ID(i),name:n,secs:SECS})),{id:"g",name:"공구방에서 있었던 일",secs:GSECS}];
+const page=id=>PAGES.find(p=>p.id===id);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hash=(s,seed=7)=>{let a=0xdeadbeef^seed,b=0x41c6ce57^seed;for(const c of s){const k=c.codePointAt(0);a=Math.imul(a^k,2654435761);b=Math.imul(b^k,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let authReady=false,data={},db=null,fdb=null,auth=null,loaded=false,unlocked=false,editing=null,pending=null;
+const FB={apiKey:"AIzaSyBwwbzrD1v7C-qPd5JLE-Mk0F8OurWfuxQ",authDomain:"gonggu-wiki.firebaseapp.com",projectId:"gonggu-wiki",appId:"1:620951847368:web:e73b4c645c9f0f1482c0fd"};
+const EMAIL="wiki@gonggu.com";
+
+function fmt(t){if(!t)return"";const d=new Date(t),p=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2200)}
+
+function inline(s,notes){
+  s=esc(s);
+  s=s.replace(/\[\*\s?([^\]]+)\]/g,(m,n)=>{notes.push(n);const k=notes.length;return`<sup><a href="#fn${k}" id="r${k}">[${k}]</a></sup>`});
+  s=s.replace(/\[\[([^\]]+)\]\]/g,(m,n)=>{const i=FRIENDS.indexOf(n.trim());return i<0?`<span style="color:var(--red)">${n}</span>`:`<a href="#${ID(i)}">${n}</a>`});
+  return s.replace(/&#39;&#39;&#39;(.+?)&#39;&#39;&#39;/g,"<b>$1</b>").replace(/&#39;&#39;(.+?)&#39;&#39;/g,"<i>$1</i>").replace(/~~(.+?)~~/g,"<del>$1</del>").replace(/--(.+?)--/g,"<del>$1</del>").replace(/__(.+?)__/g,"<u>$1</u>");
+}
+function render(txt,notes,isQuote){
+  const lines=String(txt||"").split("\n");let out="",ul=false;
+  for(const raw of lines){const l=raw.trimEnd();
+    if(/^\s*\*\s/.test(l)){if(!ul){out+="<ul>";ul=true}out+="<li>"+inline(l.replace(/^\s*\*\s/,""),notes)+"</li>";continue}
+    if(ul){out+="</ul>";ul=false}
+    if(!l.trim())continue;
+    if(isQuote||l.startsWith("&gt;")||l.startsWith(">"))out+="<blockquote>"+inline(l.replace(/^>\s?/,""),notes)+"</blockquote>";
+    else out+="<p>"+inline(l,notes)+"</p>";
+  }
+  if(ul)out+="</ul>";return out;
+}
+
+function home(){
+  const rows=FRIENDS.map((n,i)=>{const d=data[ID(i)]||{};const first=[d.overview,d.traits].join("\n").split("\n").find(x=>x&&x.trim())||"아직 비어 있는 문서";return`<a class="fr" href="#${ID(i)}"><b>${esc(n)}</b><span>${esc(first.replace(/\[\*[^\]]*\]|'''|''|~~|--|__|\[\[|\]\]/g,""))}</span></a>`}).join("");
+  $("#view").innerHTML=`<div class="intro"><h1>공구위키: 대문</h1><p>우리 ${FRIENDS.length}명의 모든 것이 기록되는 곳. 비밀번호를 아는 친구만 보고 고칠 수 있어요.</p></div>
+  <h2><span class="n">1.</span> 공구방</h2><a class="fr" href="#g" style="border-color:var(--g)"><b>공구방에서 있었던 일</b><span>${esc(((data.g||{}).events||(data.g||{}).overview||"전설의 사건들을 기록해 주세요").split("\n").find(x=>x.trim())||"")}</span></a>
+  <h2><span class="n">2.</span> 친구들 <span class="ed meta">${FRIENDS.length}명</span></h2><div class="grid">${rows}</div>
+  <h2><span class="n">3.</span> 최근 변경</h2>${recentList(6)}`;
+}
+function recentList(n){
+  const r=PAGES.map(p=>({nm:p.name,id:p.id,d:data[p.id]})).filter(x=>x.d&&x.d.at).sort((a,b)=>b.d.at-a.d.at).slice(0,n);
+  if(!r.length)return`<p class="empty">${loaded?"아직 아무도 편집하지 않았어요. 첫 기여자가 되어 보세요!":"불러오는 중…"}</p>`;
+  return`<ul class="rc">${r.map(x=>`<li><a href="#${x.id}">${esc(x.nm)}</a><span class="meta">${esc(secName(x.d.sec))} 편집</span><time>${fmt(x.d.at)}</time></li>`).join("")}</ul>`;
+}
+const secName=k=>k==="info"?"인적사항":(SECS.concat(GSECS).find(s=>s[0]===k)||[,""])[1];
+
+function doc(id){
+  const P=page(id),name=P.name,d=data[id]||{},notes=[];
+  const box=id==="g"?"":infobox(id,d,notes);
+  const secs=P.secs.map(([k,label],j)=>{
+    const isEd=editing&&editing.id===id&&editing.sec===k;
+    const body=isEd?`<div class="ed-area"><textarea id="ta" aria-label="${label} 편집">${esc(d[k]||"")}</textarea>
+      <div class="ed-row"><button class="pri" id="save">저장</button><button id="cancel">취소</button></div>
+      <div class="help">문법: <code>'''굵게'''</code> <code>~~취소선~~</code> <code>__밑줄__</code> <code>[* 각주]</code> <code>[[친구이름]]</code> 링크, 줄 앞 <code>* </code> 목록, <code>&gt; </code> 인용${k==="events"?". 사건마다 <code>* </code>로 시작하면 목록이 돼요":""}${k==="quotes"?". 어록은 한 줄에 하나씩 쓰면 각각 인용 상자가 돼요.":""}</div></div>`
+      :(d[k]&&d[k].trim()?render(d[k],notes,k==="quotes"):`<p class="empty">이 문단은 아직 비어 있어요.</p>`);
+    return`<h2 id="s${j+1}"><span class="n">${j+1}.</span> ${label}<span class="ed">[<a data-ed="${k}" tabindex="0" role="button">편집</a>]</span></h2><div class="body">${body}</div>`;
+  }).join("");
+  $("#view").innerHTML=`<h1>${esc(name)}</h1>
+  <div class="meta"><span>최근 수정: ${d.at?fmt(d.at):"없음"}</span></div>
+  <div class="tools"><button id="bHist">역사</button><button id="bHome">대문으로</button></div>
+  <div class="cat">분류: <a href="#home">${id==="g"?"공구방":"친구"}</a></div>
+  ${box}<div class="toc"><b>목차</b>${P.secs.map((s,j)=>`<a href="#${id}" data-go="s${j+1}">${j+1}. ${s[1]}</a>`).join("")}</div>
+  ${secs}
+  ${notes.length?`<div class="fn">${notes.map((n,k)=>`<div id="fn${k+1}"><a href="#${id}" data-go="r${k+1}">[${k+1}]</a> ${inline(n,[])}</div>`).join("")}</div>`:""}`;
+  if(editing&&editing.id===id){const ta=$("#ta");if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}}
+}
+
+const TPL="별명: \n생년월일: \nMBTI: \n혈액형: \n키: \n학교: \n좋아하는 것: \n싫어하는 것: \n특기: ";
+function age(v){
+  const m=String(v).match(/(\d{4})\D{1,3}(\d{1,2})\D{1,3}(\d{1,2})/);if(!m)return null;
+  const y=+m[1],mo=+m[2],dd=+m[3];if(mo<1||mo>12||dd<1||dd>31)return null;
+  const t=new Date(),T=new Date(t.getFullYear(),t.getMonth(),t.getDate());
+  let a=T.getFullYear()-y;if(T.getMonth()+1<mo||(T.getMonth()+1===mo&&T.getDate()<dd))a--;
+  let nb=new Date(T.getFullYear(),mo-1,dd);if(nb<T)nb=new Date(T.getFullYear()+1,mo-1,dd);
+  const dday=Math.round((nb-T)/864e5);
+  return{a,k:T.getFullYear()-y+1,dday};
+}
+function infobox(id,d,notes){
+  const isEd=editing&&editing.id===id&&editing.sec==="info";
+  const hd=`<div class="hd">${esc(page(id).name)}${isEd?"":`<a data-ed="info" tabindex="0" role="button">[편집]</a>`}</div>`;
+  if(isEd)return`<div class="ibox wide">${hd}<div class="ed-area"><textarea id="ta" aria-label="인적사항 편집" style="min-height:240px">${esc(d.info&&d.info.trim()?d.info:TPL)}</textarea>
+    <div class="ed-row"><button class="pri" id="save">저장</button><button id="cancel">취소</button></div>
+    <div class="help">한 줄에 <code>항목: 내용</code> 하나씩 써요. 항목은 마음대로 추가하거나 지워도 되고, 내용이 빈 줄은 안 보여요. 생년월일을 <code>2008-09-01</code>처럼 쓰면 나이와 생일 D-day가 자동으로 계산돼요.</div></div></div>`;
+  const rows=[];
+  for(const l of String(d.info||"").split("\n")){const i=l.indexOf(":");if(i<1)continue;const k=l.slice(0,i).trim(),v=l.slice(i+1).trim();if(!k||!v)continue;
+    rows.push(`<tr><th>${esc(k)}</th><td>${inline(v,notes)}</td></tr>`);
+    if(/생년월일|생일/.test(k)&&!/^\s*나이\s*:/m.test(d.info)){const g=age(v);if(g)rows.push(`<tr><th>나이</th><td>만 ${g.a}세 (${g.k}살)</td></tr><tr><th>다음 생일</th><td>${g.dday===0?"오늘이에요!":"D-"+g.dday}</td></tr>`)}}
+  return`<div class="ibox">${hd}${rows.length?`<table>${rows.join("")}</table>`:`<div class="none">인적사항이 비어 있어요.<br>[편집]을 눌러 채워 주세요.</div>`}</div>`;
+}
+function hist(id){
+  const d=data[id]||{},h=(d.hist||[]).slice().reverse();
+  $("#view").innerHTML=`<h1>${esc(page(id).name)} <span style="font-weight:400;font-size:.6em;color:var(--mute)">(역사)</span></h1>
+  <div class="tools"><button id="bBack">문서로</button></div>
+  ${h.length?`<ul class="rc">${h.map((x,k)=>`<li><span>${esc(secName(x.sec))} 편집</span><time>${fmt(x.at)}</time><button data-rv="${h.length-1-k}" style="min-height:36px;font-size:14px">이 편집 전으로 되돌리기</button></li>`).join("")}</ul><p class="meta">최근 편집 20개까지 보관돼요.</p>`:`<p class="empty">편집 기록이 없어요.</p>`}`;
+}
+
+function recent(){
+  $("#view").innerHTML=`<h1>최근 변경</h1><div class="tools"><button id="bHome">대문으로</button></div>${recentList(12)}`;
+}
+
+function route(){
+  if(!authReady){$("#view").innerHTML='<h1>공구위키</h1><p class="meta">불러오는 중…</p>';return}
+  if(!unlocked){lock();return}
+  const h=location.hash.slice(1);
+  if(page(h))doc(h);
+  else if(h.startsWith("hist-")&&page(h.slice(5)))hist(h.slice(5));
+  else if(h==="recent")recent();
+  else home();
+}
+function nav(h){if(location.hash==="#"+h)route();else location.hash=h}
+
+function askPw(then){
+  if(unlocked){then();return}
+  pending=then;$("#pw").value="";$("#pwErr").textContent="";
+  $("#dlg").classList.add("on");setTimeout(()=>$("#pw").focus(),30);
+}
+async function login(pw,err){
+  if(hash(pw)!==PWH){err.textContent="비밀번호가 틀렸어요.";return false}
+  err.textContent="확인 중…";
+  try{await auth.signInWithEmailAndPassword(EMAIL,"gonggu"+pw)}
+  catch(e){err.textContent="로그인에 실패했어요. 잠시 후 다시 해 보세요.";return false}
+  err.textContent="";return true;
+}
+function lock(){
+  $("#view").innerHTML=`<div style="max-width:360px;margin:30px auto;text-align:center">
+    <h1>공구위키</h1><p class="meta" style="justify-content:center">우리끼리만 보는 위키예요. 비밀번호를 입력해 주세요.</p>
+    <form id="lockf" style="margin-top:18px"><input id="lpw" type="password" inputmode="numeric" autocomplete="current-password" aria-label="비밀번호" placeholder="비밀번호"
+      style="width:100%;height:48px;border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:18px;text-align:center;background:var(--bg)">
+    <div class="err" id="lerr"></div><button class="pri" style="width:100%;margin-top:4px">입장하기</button></form></div>`;
+  $("#lockf").addEventListener("submit",async e=>{e.preventDefault();await login($("#lpw").value,$("#lerr"))});
+  setTimeout(()=>$("#lpw")?.focus(),30);
+}
+$("#pwf").addEventListener("submit",async e=>{
+  e.preventDefault();
+  if(!await login($("#pw").value,$("#pwErr")))return;
+  unlocked=true;
+  $("#dlg").classList.remove("on");const p=pending;pending=null;p&&p();
+});
+$("#pwCancel").addEventListener("click",()=>{$("#dlg").classList.remove("on");pending=null});
+
+async function write(id,patch,sec){
+  if(!db){toast("저장할 수 없어요. 로그인 상태를 확인해 주세요.");return false}
+  const cur=data[id]||{},at=Date.now();
+  const h=(cur.hist||[]).map(({by,...x})=>x).concat([{at,sec,before:cur[sec]||""}]).slice(-20);
+  const base={};for(const [k] of page(id).secs)base[k]=cur[k]||"";if(id!=="g")base.info=cur.info||"";
+  const next={...base,...patch,at,sec,hist:h};
+  try{await fdb.collection("docs").doc(id).set(next);data[id]=next;return true}
+  catch(e){toast("저장 실패: 편집 권한이 없거나 연결이 끊겼어요.");return false}
+}
+
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-ed],[data-go],[data-rv],button");if(!t)return;
+  const hh=location.hash.slice(1),id=hh.startsWith("hist-")?hh.slice(5):hh;
+  if(t.dataset.ed){const sec=t.dataset.ed;askPw(()=>{editing={id,sec};doc(id)});return}
+  if(t.dataset.go){e.preventDefault();document.getElementById(t.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
+  if(t.dataset.rv){const fid=id,x=(data[fid]?.hist||[])[+t.dataset.rv];if(!x)return;
+    askPw(async()=>{if(await write(fid,{[x.sec]:x.before},x.sec)){toast("되돌렸어요");nav(fid)}});return}
+  switch(t.id){
+    case"save":{const v=$("#ta").value,ed=editing;t.disabled=true;if(await write(ed.id,{[ed.sec]:v},ed.sec)){editing=null;toast("저장했어요");doc(ed.id)}else t.disabled=false;break}
+    case"cancel":editing=null;doc(id);break;
+    case"bHist":nav("hist-"+id);break;
+    case"bBack":nav(id);break;
+    case"bHome":nav("home");break;
+    case"bRecent":nav("recent");break;
+    case"bRand":nav(ID(Math.floor(Math.random()*FRIENDS.length)));break;
+  }
+});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.ed)e.target.click()});
+
+const q=$("#q"),sug=$("#sug");let si=-1;
+function showSug(){const v=q.value.trim();const m=v?FRIENDS.map((n,i)=>[n,i]).filter(([n])=>n.includes(v)):[];si=-1;
+  sug.innerHTML=m.map(([n,i])=>`<a href="#${ID(i)}">${esc(n)}</a>`).join("");sug.style.display=m.length?"block":"none"}
+q.addEventListener("input",showSug);
+q.addEventListener("keydown",e=>{const as=[...sug.querySelectorAll("a")];if(!as.length)return;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();si=(si+(e.key==="ArrowDown"?1:-1)+as.length)%as.length;as.forEach((a,k)=>a.classList.toggle("on",k===si))}
+  if(e.key==="Enter"){e.preventDefault();(as[si]||as[0]).click()}});
+sug.addEventListener("click",()=>{q.value="";sug.style.display="none"});
+document.addEventListener("click",e=>{if(!e.target.closest(".sbox"))sug.style.display="none"});
+
+window.addEventListener("hashchange",()=>{editing=null;route();window.scrollTo(0,0)});
+route();
+
+let unsub=null,timer=null;
+function listen(){
+  if(unsub)return;loaded=false;route();
+  timer=setTimeout(()=>{if(!loaded){loaded=true;route();toast("내용을 불러오지 못했어요. 새로고침해 보세요.")}},10000);
+  unsub=fdb.collection("docs").onSnapshot(s=>{
+    clearTimeout(timer);loaded=true;
+    for(const x of s.docs)data[x.id]=x.data();
+    if(!editing)route();
+  },()=>{clearTimeout(timer);loaded=true;route();toast("불러오기 오류")});
+}
+try{
+  firebase.initializeApp(FB);
+  fdb=firebase.firestore();auth=firebase.auth();db=true;
+  auth.onAuthStateChanged(u=>{
+    unlocked=!!u;authReady=true;
+    if(u)listen();else{if(unsub){unsub();unsub=null}data={};route()}
+  });
+}catch(e){toast("연결 오류")}
+}
+</script>
+</body>
+</html>
