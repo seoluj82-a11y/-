@@ -91,7 +91,13 @@ h2 .ed a{cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;margin-top:14px}
 .fr{display:block;border:1px solid var(--line);border-radius:8px;padding:14px;color:var(--ink);background:var(--bg)}
 .fr:hover{border-color:var(--g);text-decoration:none}
+.fr{display:flex!important;gap:12px;align-items:center}
+.fr .tx{flex:1;min-width:0}
 .fr b{display:block;font-size:18px}
+.av{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover;background:var(--soft);display:grid;place-items:center;color:var(--gd);font-weight:900;font-size:20px;border:1px solid var(--line)}
+.ibox .ph{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-top:1px solid var(--line)}
+.ibox .pa{display:flex;gap:6px;justify-content:center;padding:8px;border-top:1px solid var(--line);flex-wrap:wrap}
+.ibox .pa button{min-height:36px;font-size:13px}
 .fr span{display:block;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .intro{background:var(--g);color:#fff;border-radius:8px;padding:20px 22px;margin:10px 0 4px}
 .intro h1{color:#fff}
@@ -157,7 +163,7 @@ function render(txt,notes,isQuote){
 }
 
 function home(){
-  const rows=FRIENDS.map((n,i)=>{const d=data[ID(i)]||{};const first=[d.overview,d.traits].join("\n").split("\n").find(x=>x&&x.trim())||"아직 비어 있는 문서";return`<a class="fr" href="#${ID(i)}"><b>${esc(n)}</b><span>${esc(first.replace(/\[\*[^\]]*\]|'''|''|~~|--|__|\[\[|\]\]/g,""))}</span></a>`}).join("");
+  const rows=FRIENDS.map((n,i)=>{const d=data[ID(i)]||{};const first=[d.overview,d.traits].join("\n").split("\n").find(x=>x&&x.trim())||"아직 비어 있는 문서";return`<a class="fr" href="#${ID(i)}">${okPhoto(d.photo)?`<img class="av" src="${d.photo}" alt="">`:`<span class="av" aria-hidden="true">${esc(n.slice(-2,-1)||n[0])}</span>`}<span class="tx"><b>${esc(n)}</b><span>${esc(first.replace(/\[\*[^\]]*\]|'''|''|~~|--|__|\[\[|\]\]/g,""))}</span></span></a>`}).join("");
   $("#view").innerHTML=`<div class="intro"><h1>공구위키: 대문</h1><p>우리 ${FRIENDS.length}명의 모든 것이 기록되는 곳. 비밀번호를 아는 친구만 보고 고칠 수 있어요.</p></div>
   <h2><span class="n">1.</span> 공구방</h2><a class="fr" href="#g" style="border-color:var(--g)"><b>공구방에서 있었던 일</b><span>${esc(((data.g||{}).events||(data.g||{}).overview||"전설의 사건들을 기록해 주세요").split("\n").find(x=>x.trim())||"")}</span></a>
   <h2><span class="n">2.</span> 친구들 <span class="ed meta">${FRIENDS.length}명</span></h2><div class="grid">${rows}</div>
@@ -168,7 +174,8 @@ function recentList(n){
   if(!r.length)return`<p class="empty">${loaded?"아직 아무도 편집하지 않았어요. 첫 기여자가 되어 보세요!":"불러오는 중…"}</p>`;
   return`<ul class="rc">${r.map(x=>`<li><a href="#${x.id}">${esc(x.nm)}</a><span class="meta">${esc(secName(x.d.sec))} 편집</span><time>${fmt(x.d.at)}</time></li>`).join("")}</ul>`;
 }
-const secName=k=>k==="info"?"인적사항":(SECS.concat(GSECS).find(s=>s[0]===k)||[,""])[1];
+const okPhoto=u=>typeof u==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u);
+const secName=k=>k==="photo"?"사진":k==="info"?"인적사항":(SECS.concat(GSECS).find(s=>s[0]===k)||[,""])[1];
 
 function doc(id){
   const P=page(id),name=P.name,d=data[id]||{},notes=[];
@@ -211,7 +218,9 @@ function infobox(id,d,notes){
   for(const l of String(d.info||"").split("\n")){const i=l.indexOf(":");if(i<1)continue;const k=l.slice(0,i).trim(),v=l.slice(i+1).trim();if(!k||!v)continue;
     rows.push(`<tr><th>${esc(k)}</th><td>${inline(v,notes)}</td></tr>`);
     if(/생년월일|생일/.test(k)&&!/^\s*나이\s*:/m.test(d.info)){const g=age(v);if(g)rows.push(`<tr><th>나이</th><td>만 ${g.a}세 (${g.k}살)</td></tr><tr><th>다음 생일</th><td>${g.dday===0?"오늘이에요!":"D-"+g.dday}</td></tr>`)}}
-  return`<div class="ibox">${hd}${rows.length?`<table>${rows.join("")}</table>`:`<div class="none">인적사항이 비어 있어요.<br>[편집]을 눌러 채워 주세요.</div>`}</div>`;
+  const ph=okPhoto(d.photo)?`<img class="ph" src="${d.photo}" alt="${esc(page(id).name)} 사진">`:"";
+  const pa=`<div class="pa"><button data-ph="up">${ph?"사진 바꾸기":"사진 올리기"}</button>${ph?`<button data-ph="del">사진 삭제</button>`:""}</div>`;
+  return`<div class="ibox">${hd}${ph}${pa}${rows.length?`<table>${rows.join("")}</table>`:`<div class="none">인적사항이 비어 있어요.<br>[편집]을 눌러 채워 주세요.</div>`}</div>`;
 }
 function hist(id){
   const d=data[id]||{},h=(d.hist||[]).slice().reverse();
@@ -323,15 +332,35 @@ async function write(id,patch,sec){
   if(!db){toast("저장할 수 없어요. 로그인 상태를 확인해 주세요.");return false}
   const cur=data[id]||{},at=Date.now();
   const h=(cur.hist||[]).map(({by,...x})=>x).concat([{at,sec,before:cur[sec]||""}]).slice(-20);
-  const base={};for(const [k] of page(id).secs)base[k]=cur[k]||"";if(id!=="g")base.info=cur.info||"";
+  const base={};for(const [k] of page(id).secs)base[k]=cur[k]||"";if(id!=="g"){base.info=cur.info||"";if(cur.photo)base.photo=cur.photo}
   const next={...base,...patch,at,sec,hist:h};
   try{await fdb.collection("docs").doc(id).set(next);data[id]=next;return true}
   catch(e){toast("저장 실패: 편집 권한이 없거나 연결이 끊겼어요.");return false}
 }
 
+const fileIn=document.createElement("input");fileIn.type="file";fileIn.accept="image/*";fileIn.style.display="none";document.body.appendChild(fileIn);
+let phId=null;
+function shrink(file){return new Promise((res,rej)=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{const n=Math.min(img.naturalWidth,img.naturalHeight),S=320,c=document.createElement("canvas");c.width=c.height=S;
+    c.getContext("2d").drawImage(img,(img.naturalWidth-n)/2,(img.naturalHeight-n)/2,n,n,0,0,S,S);URL.revokeObjectURL(url);
+    let q=.85,out=c.toDataURL("image/jpeg",q);while(out.length>90000&&q>.4){q-=.1;out=c.toDataURL("image/jpeg",q)}res(out)};
+  img.onerror=()=>{URL.revokeObjectURL(url);rej()};img.src=url;})}
+async function savePhoto(id,photo){
+  const cur=data[id]||{},at=Date.now(),next={...cur,at,sec:"photo"};
+  if(photo)next.photo=photo;else delete next.photo;
+  try{await fdb.collection("docs").doc(id).set(next);data[id]=next;toast(photo?"사진을 올렸어요":"사진을 지웠어요");doc(id)}
+  catch(e){toast("사진 저장에 실패했어요")}
+}
+fileIn.addEventListener("change",async()=>{
+  const f=fileIn.files[0];fileIn.value="";if(!f||!phId)return;
+  toast("사진 줄이는 중…");
+  try{await savePhoto(phId,await shrink(f))}catch(e){toast("이 사진은 열 수 없어요. 다른 사진으로 해 보세요.")}
+});
 document.addEventListener("click",async e=>{
-  const t=e.target.closest("[data-ed],[data-go],[data-rv],button");if(!t)return;
+  const t=e.target.closest("[data-ed],[data-go],[data-rv],[data-ph],button");if(!t)return;
   const hh=location.hash.slice(1),id=hh.startsWith("hist-")?hh.slice(5):hh;
+  if(t.dataset.ph){const act=t.dataset.ph;askPw(()=>{phId=id;if(act==="up")fileIn.click();else savePhoto(id,null)});return}
   if(t.dataset.ed){const sec=t.dataset.ed;askPw(()=>{editing={id,sec};doc(id)});return}
   if(t.dataset.go){e.preventDefault();document.getElementById(t.dataset.go)?.scrollIntoView({behavior:"smooth",block:"start"});return}
   if(t.dataset.rv){const fid=id,x=(data[fid]?.hist||[])[+t.dataset.rv];if(!x)return;
