@@ -249,16 +249,17 @@ function recent(){
 function setupView(){
   if($("#sf"))return;
   $("#view").innerHTML=`<div style="max-width:460px;margin:20px auto"><h1>입장 질문 등록</h1>
-    <p class="meta">처음 한 번만 하는 설정이에요. 네 질문의 답을 모두 적고 등록을 누르세요.</p>
+    <p class="meta">새 질문을 추가했을 때 한 번만 하는 설정이에요. 등록할 질문의 답만 적고 등록을 누르세요. 비워 둔 질문은 건너뛰어요.</p>
     <form id="sf">${QS.map(q=>`<label for="s_${q.id}" style="display:block;font-weight:700;margin:16px 0 6px">${esc(q.q)}</label>
     <input id="s_${q.id}" autocomplete="off" style="width:100%;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:16px;background:var(--bg)">`).join("")}
     <div class="err" id="serr"></div><button class="pri" style="width:100%">등록</button></form><ul class="rc" id="sres"></ul></div>`;
   $("#sf").addEventListener("submit",async e=>{
     e.preventDefault();const out=$("#sres"),err=$("#serr");out.innerHTML="";err.textContent="";
-    for(const q of QS){const v=$("#s_"+q.id).value;if(hash(q.id+":"+norm(v))!==q.h){err.textContent="틀린 답이 있어요: "+q.q;return}}
+    for(const q of QS){const v=$("#s_"+q.id).value;if(v.trim()&&hash(q.id+":"+normQ(q,v))!==q.h){err.textContent="틀린 답이 있어요: "+q.q;return}}
     const vals=Object.fromEntries(QS.map(q=>[q.id,$("#s_"+q.id).value]));
     for(const q of QS){
-      const em=q.id+"@gonggu.com",pw="gonggu-"+q.id+"-"+norm(vals[q.id]);let msg="";
+      if(!vals[q.id].trim())continue;
+      const em=q.id+"@gonggu.com",pw="gonggu-"+q.id+"-"+normQ(q,vals[q.id]);let msg="";
       try{await auth.createUserWithEmailAndPassword(em,pw);msg="등록 완료"}
       catch(x){try{await auth.signInWithEmailAndPassword(em,pw);msg="이미 등록됨"}catch(y){msg="실패 ("+(x.code||"오류")+")"}}
       const li=document.createElement("li");li.textContent=q.q+" → "+msg;out.appendChild(li);
@@ -308,14 +309,19 @@ const QS=[
   {id:"q1",q:"우리가 피크닉을 자주 갔던 곳은?",h:"1hpg6kdytdy"},
   {id:"q2",q:"2026년 기준, 학생회에 들어가 있던 공구방 인원은?",h:"fpxlyp5omh"},
   {id:"q3",q:"공구방의 총 인원은?",h:"250aawxjko9"},
-  {id:"q4",q:"인천 사는 친구의 강아지 이름은?",h:"2emi9wa089k"}];
+  {id:"q4",q:"인천 사는 친구의 강아지 이름은?",h:"2emi9wa089k"},
+  {id:"q5",q:"공구방에서 유일하게 성적 F를 보유한 인물은?",h:"wzuferw3fc",name:1},
+  {id:"q6",q:"공구방에서 07년생인 사람의 수는?",h:"5bxeem2afc"},
+  {id:"q7",q:"지능정보 중간고사 때 야르하게 수면을 취하고 늦게 시험을 친 사람의 이름은?",h:"1a233wn603i",name:1},
+  {id:"q8",q:"공구방 명예 세종인은?",h:"2dwdnkybtjl",name:1}];
+const normQ=(q,v)=>{const x=norm(v);return q.name&&x.length===3?x.slice(1):x};
 const norm=s=>String(s).normalize("NFC").toLowerCase().replace(/\s+/g,"").replace(/명$/,"");
 const LOCKMS=3*60*1000,TRIES=3;
 const st={get(){try{return JSON.parse(localStorage.getItem("wk_gate")||"{}")}catch(e){return{}}},set(v){try{localStorage.setItem("wk_gate",JSON.stringify(v))}catch(e){}}};
 let curQ=null,lockTick=null;
 function pickQ(not){const c=QS.filter(x=>x!==not);return c[Math.floor(Math.random()*c.length)]}
 async function signQ(q,ans,err,allowCreate){
-  const em=q.id+"@gonggu.com",pw="gonggu-"+q.id+"-"+norm(ans);
+  const em=q.id+"@gonggu.com",pw="gonggu-"+q.id+"-"+normQ(q,ans);
   err.textContent="확인 중…";
   try{await auth.signInWithEmailAndPassword(em,pw);return true}
   catch(e){
@@ -345,7 +351,7 @@ function lock(){
       <p class="meta" style="justify-content:center;margin-top:10px">남은 기회 ${left}번</p></form></div>`;
   $("#lockf").addEventListener("submit",async e=>{
     e.preventDefault();const v=$("#lans").value,err=$("#lerr");if(!v.trim())return;
-    if(hash(curQ.id+":"+norm(v))!==curQ.h){
+    if(hash(curQ.id+":"+normQ(curQ,v))!==curQ.h){
       const g2=st.get();g2.wrong=(g2.wrong||0)+1;
       if(g2.wrong>=TRIES){st.set({until:Date.now()+LOCKMS});curQ=null;lock();return}
       st.set(g2);curQ=pickQ(curQ);lock();$("#lerr").textContent="틀렸어요. 다른 질문으로 다시 도전해 보세요.";return}
