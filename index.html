@@ -175,27 +175,37 @@ function home(){
 function recentList(n){
   const r=PAGES.map(p=>({nm:p.name,id:p.id,d:data[p.id]})).filter(x=>x.d&&x.d.at).sort((a,b)=>b.d.at-a.d.at).slice(0,n);
   if(!r.length)return`<p class="empty">${loaded?"아직 아무도 편집하지 않았어요. 첫 기여자가 되어 보세요!":"불러오는 중…"}</p>`;
-  return`<ul class="rc">${r.map(x=>`<li><a href="#${x.id}">${esc(x.nm)}</a><span class="meta">${esc(secName(x.d.sec))} 편집</span><time>${fmt(x.d.at)}</time></li>`).join("")}</ul>`;
+  return`<ul class="rc">${r.map(x=>`<li><a href="#${x.id}">${esc(x.nm)}</a><span class="meta">${esc(secName(x.d.sec,x.id))} 편집</span><time>${fmt(x.d.at)}</time></li>`).join("")}</ul>`;
 }
 const okPhoto=u=>typeof u==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u);
-const secName=k=>k==="photo"?"사진":k==="info"?"인적사항":(SECS.concat(GSECS).find(s=>s[0]===k)||[,""])[1];
+const okKey=k=>typeof k==="string"&&/^[a-z][a-z0-9]{0,23}$/.test(k)&&!["info","photo","hist","secs","at","sec"].includes(k);
+function secsOf(id){
+  const d=data[id]||{};
+  if(Array.isArray(d.secs)){const v=d.secs.filter(x=>x&&okKey(x.k)&&typeof x.l==="string"&&x.l.trim());if(v.length)return v}
+  return page(id).secs.map(([k,l])=>({k,l}));
+}
+function secName(k,id){
+  if(k==="photo")return"사진";if(k==="info")return"인적사항";if(k==="secs")return"문단 구성";
+  const f=id&&secsOf(id).find(x=>x.k===k);if(f)return f.l;
+  return(SECS.concat(GSECS).find(s=>s[0]===k)||[,"삭제된 문단"])[1];
+}
 
 function doc(id){
   const P=page(id),name=P.name,d=data[id]||{},notes=[];
   const box=id==="g"?"":infobox(id,d,notes);
-  const secs=P.secs.map(([k,label],j)=>{
+  const SL=secsOf(id),secs=SL.map(({k,l:label},j)=>{
     const isEd=editing&&editing.id===id&&editing.sec===k;
-    const body=isEd?`<div class="ed-area"><textarea id="ta" aria-label="${label} 편집">${esc(d[k]||"")}</textarea>
+    const body=isEd?`<div class="ed-area"><textarea id="ta" aria-label="${esc(label)} 편집">${esc(d[k]||"")}</textarea>
       <div class="ed-row"><button class="pri" id="save">저장</button><button id="cancel">취소</button></div>
       <div class="help">문법: <code>'''굵게'''</code> <code>~~취소선~~</code> <code>__밑줄__</code> <code>[* 각주]</code> <code>[[친구이름]]</code> 링크, 줄 앞 <code>* </code> 목록, <code>&gt; </code> 인용${k==="controversy"?". 논란마다 <code>* </code>로 시작하면 목록이 되고, <code>[* 해명]</code>으로 본인 해명을 각주로 달 수 있어요":""}${k==="events"?". 사건마다 <code>* </code>로 시작하면 목록이 돼요":""}${k==="quotes"?". 어록은 한 줄에 하나씩 쓰면 각각 인용 상자가 돼요.":""}</div></div>`
       :(d[k]&&d[k].trim()?render(d[k],notes,k==="quotes"):`<p class="empty">이 문단은 아직 비어 있어요.</p>`);
-    return`<h2 id="s${j+1}"><span class="n">${j+1}.</span> ${label}<span class="ed">[<a data-ed="${k}" tabindex="0" role="button">편집</a>]</span></h2><div class="body">${body}</div>`;
+    return`<h2 id="s${j+1}"><span class="n">${j+1}.</span> ${esc(label)}<span class="ed">[<a data-ed="${k}" tabindex="0" role="button">편집</a>]</span></h2><div class="body">${body}</div>`;
   }).join("");
   $("#view").innerHTML=`<h1>${esc(name)}</h1>
   <div class="meta"><span>최근 수정: ${d.at?fmt(d.at):"없음"}</span></div>
-  <div class="tools"><button id="bHist">역사</button><button id="bHome">대문으로</button></div>
+  <div class="tools"><button id="bHist">역사</button><button id="bSecs">문단 관리</button><button id="bHome">대문으로</button></div>
   <div class="cat">분류: <a href="#home">${id==="g"?"공구방":"친구"}</a></div>
-  ${box}<div class="toc"><b>목차</b>${P.secs.map((s,j)=>`<a href="#${id}" data-go="s${j+1}">${j+1}. ${s[1]}</a>`).join("")}</div>
+  ${box}<div class="toc"><b>목차</b>${SL.map((s,j)=>`<a href="#${id}" data-go="s${j+1}">${j+1}. ${esc(s.l)}</a>`).join("")}</div>
   ${secs}
   ${notes.length?`<div class="fn">${notes.map((n,k)=>`<div id="fn${k+1}"><a href="#${id}" data-go="r${k+1}">[${k+1}]</a> ${inline(n,[])}</div>`).join("")}</div>`:""}`;
   if(editing&&editing.id===id){const ta=$("#ta");if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}}
@@ -229,7 +239,7 @@ function hist(id){
   const d=data[id]||{},h=(d.hist||[]).slice().reverse();
   $("#view").innerHTML=`<h1>${esc(page(id).name)} <span style="font-weight:400;font-size:.6em;color:var(--mute)">(역사)</span></h1>
   <div class="tools"><button id="bBack">문서로</button></div>
-  ${h.length?`<ul class="rc">${h.map((x,k)=>`<li><span>${esc(secName(x.sec))} 편집</span><time>${fmt(x.at)}</time><button data-rv="${h.length-1-k}" style="min-height:36px;font-size:14px">이 편집 전으로 되돌리기</button></li>`).join("")}</ul><p class="meta">최근 편집 20개까지 보관돼요.</p>`:`<p class="empty">편집 기록이 없어요.</p>`}`;
+  ${h.length?`<ul class="rc">${h.map((x,k)=>`<li><span>${esc(x.sec==="secs"?"문단 구성 변경":x.label?"「"+x.label+"」 문단 삭제":secName(x.sec,id)+" 편집")}</span><time>${fmt(x.at)}</time>${x.sec==="secs"?"":`<button data-rv="${h.length-1-k}" style="min-height:36px;font-size:14px">${x.label?"문단 되살리기":"이 편집 전으로 되돌리기"}</button>`}</li>`).join("")}</ul><p class="meta">최근 편집 20개까지 보관돼요.</p>`:`<p class="empty">편집 기록이 없어요.</p>`}`;
 }
 
 function recent(){
@@ -256,6 +266,26 @@ function setupView(){
     const li=document.createElement("li");li.textContent="끝났어요. 이제 Claude에게 알려 주세요.";out.appendChild(li);
   });
 }
+let work=null;
+function manage(id){
+  if(!work||work.id!==id)work={id,list:secsOf(id).map(x=>({...x})),del:[]};
+  const d=data[id]||{},L=work.list;
+  $("#view").innerHTML=`<h1>${esc(page(id).name)} <span style="font-weight:400;font-size:.6em;color:var(--mute)">(문단 관리)</span></h1>
+  <p class="meta">문단 이름을 바꾸거나, 순서를 옮기거나, 새 문단을 추가하고 지울 수 있어요. 다 고친 뒤 저장을 눌러야 반영돼요.</p>
+  <ul class="rc" id="ml">${L.map((x,i)=>`<li style="align-items:center;flex-wrap:nowrap">
+    <span class="n" style="color:var(--gd);font-weight:700;flex:none">${i+1}.</span>
+    <input data-mi="${i}" value="${esc(x.l)}" maxlength="30" aria-label="${i+1}번 문단 이름" style="flex:1;height:40px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font-size:16px;background:var(--bg)">
+    <button data-mv="up" data-i="${i}" aria-label="위로" ${i?"":"disabled"} style="min-height:40px;padding:0 10px">▲</button>
+    <button data-mv="dn" data-i="${i}" aria-label="아래로" ${i<L.length-1?"":"disabled"} style="min-height:40px;padding:0 10px">▼</button>
+    <button data-mv="del" data-i="${i}" style="min-height:40px;padding:0 10px">삭제</button></li>`).join("")}</ul>
+  ${work.del.length?`<p class="meta">삭제 예정: ${work.del.map(x=>esc(x.l)+(d[x.k]&&d[x.k].trim()?" (내용 있음)":"")).join(", ")} <a data-mv="undo" tabindex="0" role="button" style="cursor:pointer">[삭제 취소]</a></p>`:""}
+  <form id="maddf" class="ed-row"><input id="madd" maxlength="30" placeholder="새 문단 이름 (예: 연애사, 여담)" aria-label="새 문단 이름" style="flex:1;min-width:180px;height:44px;border:1px solid var(--line);border-radius:6px;padding:0 12px;font-size:16px;background:var(--bg)"><button>+ 문단 추가</button></form>
+  <div class="ed-row" style="margin-top:18px"><button class="pri" id="msave">저장</button><button id="mcancel">취소</button></div>
+  <p class="help">지운 문단의 내용은 역사에 남아서, 역사에서 되돌리면 문단과 내용이 함께 돌아와요.</p>`;
+  for(const inp of document.querySelectorAll("[data-mi]"))inp.addEventListener("input",()=>{L[+inp.dataset.mi].l=inp.value});
+  $("#maddf").addEventListener("submit",e=>{e.preventDefault();const v=$("#madd").value.trim();if(!v)return;
+    L.push({k:"s"+Date.now().toString(36)+Math.floor(Math.random()*36).toString(36),l:v.slice(0,30)});manage(id);setTimeout(()=>$("#madd")?.focus(),20)});
+}
 function route(){
   if(authReady&&location.hash==="#setup"){setupView();return}
   if(!authReady){$("#view").innerHTML='<h1>공구위키</h1><p class="meta">불러오는 중…</p>';return}
@@ -263,6 +293,7 @@ function route(){
   const h=location.hash.slice(1);
   if(page(h))doc(h);
   else if(h.startsWith("hist-")&&page(h.slice(5)))hist(h.slice(5));
+  else if(h.startsWith("sec-")&&page(h.slice(4)))manage(h.slice(4));
   else if(h==="recent")recent();
   else home();
 }
@@ -335,8 +366,7 @@ async function write(id,patch,sec){
   if(!db){toast("저장할 수 없어요. 로그인 상태를 확인해 주세요.");return false}
   const cur=data[id]||{},at=Date.now();
   const h=(cur.hist||[]).map(({by,...x})=>x).concat([{at,sec,before:cur[sec]||""}]).slice(-20);
-  const base={};for(const [k] of page(id).secs)base[k]=cur[k]||"";if(id!=="g"){base.info=cur.info||"";if(cur.photo)base.photo=cur.photo}
-  const next={...base,...patch,at,sec,hist:h};
+  const next={...cur,...patch,at,sec,hist:h};
   try{await fdb.collection("docs").doc(id).set(next);data[id]=next;return true}
   catch(e){toast("저장 실패: 편집 권한이 없거나 연결이 끊겼어요.");return false}
 }
@@ -361,17 +391,38 @@ fileIn.addEventListener("change",async()=>{
   try{await savePhoto(phId,await shrink(f))}catch(e){toast("이 사진은 열 수 없어요. 다른 사진으로 해 보세요.")}
 });
 document.addEventListener("click",async e=>{
-  const t=e.target.closest("[data-ed],[data-go],[data-rv],[data-ph],button");if(!t)return;
-  const hh=location.hash.slice(1),id=hh.startsWith("hist-")?hh.slice(5):hh;
+  const t=e.target.closest("[data-ed],[data-go],[data-rv],[data-ph],[data-mv],button");if(!t)return;
+  const hh=location.hash.slice(1),id=hh.startsWith("hist-")?hh.slice(5):hh.startsWith("sec-")?hh.slice(4):hh;
+  if(t.dataset.mv&&work){const L=work.list,i=+t.dataset.i,m=t.dataset.mv;
+    if(m==="up"&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];
+    else if(m==="dn"&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];
+    else if(m==="del"){if(L.length<=1){toast("문단은 최소 1개는 있어야 해요");return}work.del.push(L.splice(i,1)[0])}
+    else if(m==="undo")L.push(...work.del.splice(0));
+    manage(work.id);return}
   if(t.dataset.ph){const act=t.dataset.ph;askPw(()=>{phId=id;if(act==="up")fileIn.click();else savePhoto(id,null)});return}
   if(t.dataset.ed){const sec=t.dataset.ed;askPw(()=>{editing={id,sec};doc(id)});return}
   if(t.dataset.go){e.preventDefault();const g=document.getElementById(t.dataset.go);if(g){g.scrollIntoView({behavior:"smooth",block:"center"});g.classList.remove("flash");void g.offsetWidth;g.classList.add("flash")}return}
   if(t.dataset.rv){const fid=id,x=(data[fid]?.hist||[])[+t.dataset.rv];if(!x)return;
-    askPw(async()=>{if(await write(fid,{[x.sec]:x.before},x.sec)){toast("되돌렸어요");nav(fid)}});return}
+    askPw(async()=>{const patch={[x.sec]:x.before};
+      if(!["info","photo"].includes(x.sec)&&!secsOf(fid).some(s=>s.k===x.sec))patch.secs=secsOf(fid).concat([{k:x.sec,l:x.label||"복구된 문단"}]);
+      if(await write(fid,patch,x.sec)){toast("되돌렸어요");nav(fid)}});return}
   switch(t.id){
     case"save":{const v=$("#ta").value,ed=editing;t.disabled=true;if(await write(ed.id,{[ed.sec]:v},ed.sec)){editing=null;toast("저장했어요");doc(ed.id)}else t.disabled=false;break}
     case"cancel":editing=null;doc(id);break;
+    case"mcancel":work=null;nav(id);break;
+    case"msave":{if(!work)break;const w=work,L=w.list.map(x=>({k:x.k,l:x.l.trim().slice(0,30)}));
+      if(L.some(x=>!x.l)){toast("이름이 빈 문단이 있어요");break}
+      askPw(async()=>{
+        const cur=data[w.id]||{},at=Date.now(),next={...cur};
+        let h=(cur.hist||[]).slice();
+        for(const x of w.del){h.push({at,sec:x.k,before:cur[x.k]||"",label:x.l});delete next[x.k]}
+        h.push({at,sec:"secs",before:""});h=h.slice(-20);
+        Object.assign(next,{secs:L,at,sec:"secs",hist:h});
+        try{await fdb.collection("docs").doc(w.id).set(next);data[w.id]=next;work=null;toast("문단 구성을 저장했어요");nav(w.id)}
+        catch(e){toast("저장 실패: 연결을 확인해 주세요.")}
+      });break}
     case"bHist":nav("hist-"+id);break;
+    case"bSecs":nav("sec-"+id);break;
     case"bBack":nav(id);break;
     case"bHome":nav("home");break;
     case"bRecent":nav("recent");break;
@@ -390,7 +441,7 @@ q.addEventListener("keydown",e=>{const as=[...sug.querySelectorAll("a")];if(!as.
 sug.addEventListener("click",()=>{q.value="";sug.style.display="none"});
 document.addEventListener("click",e=>{if(!e.target.closest(".sbox"))sug.style.display="none"});
 
-window.addEventListener("hashchange",()=>{editing=null;route();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{editing=null;if(!location.hash.startsWith("#sec-"))work=null;route();window.scrollTo(0,0)});
 route();
 
 let unsub=null,timer=null;
